@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>OCR Image to JSON</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            font-family: "Segoe UI", Arial, sans-serif;
+            background: linear-gradient(120deg, #f0f4ff, #ffffff);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .container {
+            background: white;
+            width: 900px;
+            max-width: 95%;
+            border-radius: 14px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.15);
+            padding: 24px;
+        }
+
+        h1 {
+            margin-top: 0;
+            text-align: center;
+            font-weight: 600;
+        }
+
+        .controls {
+            display: flex;
+            justify-content: center;
+            gap: 12px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+
+        input[type="file"] {
+            padding: 6px;
+        }
+
+        button {
+            padding: 10px 18px;
+            border: none;
+            border-radius: 8px;
+            background: #4f46e5;
+            color: white;
+            font-size: 14px;
+            cursor: pointer;
+            transition: transform 0.15s, box-shadow 0.15s;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(79, 70, 229, 0.4);
+        }
+
+        .content {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+
+        .panel {
+            border-radius: 10px;
+            background: #fafafa;
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .panel h3 {
+            margin: 0 0 8px;
+            font-size: 15px;
+            font-weight: 600;
+        }
+
+        canvas {
+            width: 100%;
+            height: 360px;
+            border-radius: 8px;
+            border: 2px dashed #ccc;
+            background: #fff;
+        }
+
+        pre {
+            flex: 1;
+            margin: 0;
+            padding: 10px;
+            overflow: auto;
+            background: #0f172a;
+            color: #e5e7eb;
+            border-radius: 8px;
+            font-size: 12px;
+        }
+
+        footer {
+            text-align: center;
+            margin-top: 16px;
+            font-size: 12px;
+            color: #666;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>🧾 OCR Image → JSON</h1>
+
+    <div class="controls">
+        <input type="file" id="imageInput">
+        <button onclick="runOCR()">Run OCR</button>
+    </div>
+
+    <div class="content">
+        <div class="panel">
+            <h3>Image Preview</h3>
+            <canvas id="canvas"></canvas>
+        </div>
+
+        <div class="panel">
+            <h3>OCR Output (JSON)</h3>
+            <pre id="output">Upload an image and run OCR…</pre>
+        </div>
+    </div>
+
+    <footer>
+        Powered by EasyOCR + FastAPI
+    </footer>
+</div>
+
+<script>
+    const canvas = document.getElementById("canvas");
+    const ctx = canvas.getContext("2d");
+    const output = document.getElementById("output");
+
+    canvas.width = 800;
+    canvas.height = 360;
+
+    let image = new Image();
+
+    document.getElementById("imageInput").addEventListener("change", e => {
+        const file = e.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = () => {
+            image.src = reader.result;
+            image.onload = () => {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+            };
+        };
+        reader.readAsDataURL(file);
+    });
+
+    function runOCR() {
+        const fileInput = document.getElementById("imageInput");
+        const file = fileInput.files[0];
+        if (!file) {
+            alert("Please upload an image first");
+            return;
+        }
+
+        output.textContent = "⏳ Running OCR…";
+
+        const formData = new FormData();
+        formData.append("file", file);
+
+        fetch("http://127.0.0.1:8000/ocr", {
+            method: "POST",
+            body: formData
+        })
+        .then(res => res.json())
+        .then(data => {
+            ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+            ctx.strokeStyle = "#22c55e";
+            ctx.lineWidth = 2;
+
+            data.details.forEach(d => {
+                ctx.strokeRect(
+                    d.x * canvas.width / image.width,
+                    d.y * canvas.height / image.height,
+                    d.width * canvas.width / image.width,
+                    d.height * canvas.height / image.height
+                );
+            });
+
+            output.textContent = JSON.stringify(data, null, 2);
+        })
+        .catch(err => {
+            output.textContent = "❌ Error running OCR";
+            console.error(err);
+        });
+    }
+</script>
+
+</body>
+</html>
